@@ -28,7 +28,7 @@ function fillSelfEntry({rules=true,sms=false}={}) {
 const sentBody=()=>JSON.parse(vi.mocked(fetch).mock.calls[0][1]!.body as string);
 
 beforeEach(()=>{
- vi.clearAllMocks();sessionStorage.clear();
+ vi.clearAllMocks();sessionStorage.clear();localStorage.clear();
  window.history.pushState({},'','/roof-giveaway?utm_source=facebook&utm_medium=social&utm_campaign=giveaway-2026');
  vi.stubGlobal('fetch',vi.fn(()=>Promise.resolve({ok:true,status:200} as Response)));
 });
@@ -39,10 +39,10 @@ it('posts to the dedicated giveaway webhook with split consent, channel data and
  await waitFor(()=>expect(screen.getByText('Entry Received')).toBeInTheDocument());
  expect(vi.mocked(fetch).mock.calls[0][0]).toBe('https://services.leadconnectorhq.com/hooks/QpLtWVK3YfPZ7e1MRBtO/webhook-trigger/233dd6ae-ba27-45e5-8c21-4b17133ec16a');
  const body=sentBody();
- expect(body).toMatchObject({entry_type:'self',rules_accepted:true,sms_consent:false,utm_source:'facebook',utm_medium:'social',utm_campaign:'giveaway-2026',landing_page:'/roof-giveaway?utm_source=facebook&utm_medium=social&utm_campaign=giveaway-2026',form_version:'2026-11-giveaway-v2'});
+ expect(body).toMatchObject({entry_type:'self',rules_accepted:true,sms_consent:false,utm_source:'facebook',utm_medium:'social',utm_campaign:'giveaway-2026',landing_page:'/roof-giveaway?utm_source=facebook&utm_medium=social&utm_campaign=giveaway-2026',form_version:'2026-11-giveaway-v3'});
  expect(body).not.toHaveProperty('opt_in');
  expect(Object.values(body).some(v=>v===null)).toBe(false);
- expect(trackGiveawayEntry).toHaveBeenCalledWith('self');
+ expect(trackGiveawayEntry).toHaveBeenCalledWith('self', body.entry_id);
 });
 
 it('sends sms_consent true only when the optional text box is checked',async()=>{
@@ -91,4 +91,36 @@ it('closes the form at midnight Central and sends nothing',()=>{
  expect(screen.getByText('The Giveaway Is Closed to New Entries')).toBeInTheDocument();
  expect(screen.queryByRole('button',{name:/Enter the Giveaway/})).not.toBeInTheDocument();
  expect(fetch).not.toHaveBeenCalled();
+});
+
+it('suppresses simultaneous duplicate submissions and keeps a retry entry ID',async()=>{
+ let rejectRequest: (e: Error)=>void;
+ vi.mocked(fetch).mockImplementationOnce(()=>new Promise((_,reject)=>{rejectRequest=reject;}));
+ mount(); const form=fillSelfEntry(); fireEvent.submit(form);fireEvent.submit(form);
+ expect(fetch).toHaveBeenCalledTimes(1);
+ const id=sentBody().entry_id;expect(id).toMatch(/^[a-f0-9-]{36}$/);
+ rejectRequest!(new Error('network failure'));
+ await waitFor(()=>expect(toast).toHaveBeenCalledWith(expect.objectContaining({title:'Could not submit your entry'})));
+ expect(trackGiveawayEntry).not.toHaveBeenCalled();
+ fireEvent.submit(form);
+ await waitFor(()=>expect(screen.getByText('Entry Received')).toBeInTheDocument());
+ expect(JSON.parse(vi.mocked(fetch).mock.calls[1][1]!.body as string).entry_id).toBe(id);
+});
+
+it('keeps nomination identities and consent separate and sends all answers',async()=>{
+ mount();fireEvent.click(screen.getByRole('link',{name:/Nominate Someone/}));
+ fireEvent.change(screen.getByLabelText('Your Full Name'),{target:{value:'TEST Nominator'}});
+ fireEvent.change(screen.getByLabelText('Your Phone Number'),{target:{value:'6625550101'}});
+ fireEvent.change(screen.getByLabelText("Homeowner's Full Name"),{target:{value:'TEST Homeowner'}});
+ fireEvent.change(screen.getByLabelText("Homeowner's Phone Number"),{target:{value:'6625550102'}});
+ fireEvent.change(screen.getByLabelText('Home Address'),{target:{value:'123 Test St'}});
+ answer('Do they own the home?','Not sure');
+ answer('Is it their primary residence? (not a rental or business)','Yes');
+ answer('Is it a single-family house?','Yes');answer('Does the roof have active leaks?','Yes');
+ fireEvent.change(screen.getByLabelText('Why does this roof deserve to win?'),{target:{value:'TEST roof notes'}});
+ fireEvent.click(screen.getByRole('checkbox',{name:/I agree to the giveaway rules/}));
+ fireEvent.click(screen.getByRole('checkbox',{name:/Text me \(the nominator\)/}));
+ fireEvent.submit(screen.getByRole('button',{name:/Submit Nomination/}).closest('form')!);
+ await waitFor(()=>expect(screen.getByText('Nomination Received')).toBeInTheDocument());
+ expect(sentBody()).toMatchObject({entry_type:'nomination',full_name:'TEST Homeowner',phone:'6625550102',nominator_name:'TEST Nominator',nominator_phone:'6625550101',owns_home:'unsure',primary_residence:'yes',single_family:'yes',active_leaks:'yes',roof_notes:'TEST roof notes',sms_consent:true});
 });

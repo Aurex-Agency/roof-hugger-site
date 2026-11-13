@@ -1,4 +1,4 @@
-import { useState, useEffect, FormEvent } from "react";
+import { useState, useEffect, useRef, FormEvent } from "react";
 import { Link } from "react-router-dom";
 import {
   ClipboardCheck,
@@ -29,6 +29,7 @@ import { toast } from "@/hooks/use-toast";
 import { getReferralCode } from "@/lib/referral";
 import { fetchWithTimeout } from "@/lib/request";
 import { trackGiveawayEntry } from "@/lib/analytics";
+import { captureCampaignAttribution, type CampaignAttribution } from "@/lib/campaign-attribution";
 import heroImg from "@/assets/storm-damage.jpg";
 
 // ---------------------------------------------------------------------------
@@ -46,7 +47,7 @@ const INSTAGRAM_URL = "https://www.instagram.com/shurdensroofing";
 // any visitor holding a cached copy of the page.
 const WEBHOOK_URL =
   "https://services.leadconnectorhq.com/hooks/QpLtWVK3YfPZ7e1MRBtO/webhook-trigger/233dd6ae-ba27-45e5-8c21-4b17133ec16a";
-const FORM_VERSION = "2026-11-giveaway-v2";
+const FORM_VERSION = "2026-11-giveaway-v3";
 
 // Campaign timeline (2026). Entries run through the day before Thanksgiving,
 // finalists go up the Friday after, and the winner is announced the Monday
@@ -74,37 +75,6 @@ const serviceAreaRule =
     : "The home must be in the Shurden's Roofing service area in North Mississippi.";
 const prizeValueSentence =
   PRIZE_ARV !== null ? ` Approximate retail value: $${PRIZE_ARV.toLocaleString("en-US")}.` : "";
-
-// First-touch channel data for the entry. Fixed keys only; the referrer keeps
-// its origin and path, never its query string.
-type Attribution = Record<"utm_source" | "utm_medium" | "utm_campaign" | "utm_content" | "utm_term" | "referrer" | "landing_page", string>;
-const ATTRIBUTION_KEY = "shurdens_giveaway_attribution";
-const readAttribution = (): Attribution => {
-  try {
-    const saved = sessionStorage.getItem(ATTRIBUTION_KEY);
-    if (saved) return JSON.parse(saved) as Attribution;
-  } catch { /* Storage can be blocked; fall through to the current page. */ }
-  const params = new URLSearchParams(window.location.search);
-  const utm = (k: string) => (params.get(k) ?? "").trim().slice(0, 100);
-  let referrer = "";
-  try {
-    if (document.referrer) {
-      const r = new URL(document.referrer);
-      if (r.hostname !== window.location.hostname) referrer = `${r.origin}${r.pathname}`.slice(0, 200);
-    }
-  } catch { /* Ignore an unparseable referrer. */ }
-  const attribution: Attribution = {
-    utm_source: utm("utm_source"),
-    utm_medium: utm("utm_medium"),
-    utm_campaign: utm("utm_campaign"),
-    utm_content: utm("utm_content"),
-    utm_term: utm("utm_term"),
-    referrer,
-    landing_page: `${window.location.pathname}${window.location.search}`.slice(0, 300),
-  };
-  try { sessionStorage.setItem(ATTRIBUTION_KEY, JSON.stringify(attribution)); } catch { /* Not critical. */ }
-  return attribution;
-};
 
 const keyDates = [
   { label: "Entries Close", date: "Wed, Nov 25", detail: `${ENTRIES_CLOSE_TIME}, the day before Thanksgiving` },
@@ -305,7 +275,8 @@ const RoofGiveawayPage = () => {
   // Prerendered HTML always shows the open form; the client flips to the
   // closed notice after the deadline (and at the deadline if the tab is open).
   const [closed, setClosed] = useState(false);
-  const [attribution, setAttribution] = useState<Attribution | null>(null);
+  const inFlight = useRef(false);
+  const entryId = useRef("");
   const [owns, setOwns] = useState<Answer>("");
   const [primary, setPrimary] = useState<Answer>("");
   const [singleFamily, setSingleFamily] = useState<Answer>("");
@@ -315,7 +286,7 @@ const RoofGiveawayPage = () => {
   const isNominate = mode === "nominate";
 
   useEffect(() => {
-    setAttribution(readAttribution());
+    captureCampaignAttribution();
     if (entriesClosed()) {
       setClosed(true);
       return;
@@ -350,6 +321,7 @@ const RoofGiveawayPage = () => {
 
   const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (inFlight.current || submitted) return;
     const form = e.currentTarget;
     const data = new FormData(form);
     const get = (k: string, max = 200) => String(data.get(k) ?? "").trim().slice(0, max);
@@ -436,7 +408,10 @@ const RoofGiveawayPage = () => {
       notes ? `About the roof: ${notes}` : "",
     ].filter(Boolean);
 
+    inFlight.current = true;
     setSubmitting(true);
+    entryId.current ||= crypto.randomUUID();
+    const attribution = captureCampaignAttribution();
     try {
       const entryType = isNominate ? "nomination" : "self";
       // Empty optional fields go as "" (never null): GHL stores a null as the
@@ -445,6 +420,7 @@ const RoofGiveawayPage = () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          entry_id: entryId.current,
           full_name: homeownerName,
           phone: homeownerPhone,
           email: homeownerEmail,
@@ -470,16 +446,21 @@ const RoofGiveawayPage = () => {
           active_leaks: leaks,
           approx_home_sqft: sqft,
           roof_notes: notes,
-          ...(attribution ?? readAttribution()),
+          ...attribution.latest,
+          first_utm_source: attribution.first.utm_source,
+          first_utm_medium: attribution.first.utm_medium,
+          first_utm_campaign: attribution.first.utm_campaign,
+          campaign_key: "roof_giveaway_2026",
         }),
       });
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
-      trackGiveawayEntry(entryType);
+      trackGiveawayEntry(entryType, entryId.current);
       form.reset();
       setSubmitted(true);
     } catch {
       toast({ title: "Could not submit your entry", description: "Please try again or call 662-498-6629.", variant: "destructive" });
     } finally {
+      inFlight.current = false;
       setSubmitting(false);
     }
   };
@@ -491,7 +472,7 @@ const RoofGiveawayPage = () => {
       <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-full bg-primary/10 text-primary">
         <PartyPopper className="h-7 w-7" />
       </div>
-      <p className="mb-2 font-body text-xs font-bold uppercase tracking-[0.25em] text-primary">You're In</p>
+      <p className="mb-2 font-body text-xs font-bold uppercase tracking-[0.25em] text-primary">Submission Received</p>
       <h3 className="mb-3 font-display text-2xl text-dark-foreground md:text-3xl">
         {isNominate ? "Nomination Received" : "Entry Received"}
       </h3>
@@ -499,6 +480,9 @@ const RoofGiveawayPage = () => {
         {isNominate
           ? "Thanks for looking out for your neighbor. We will reach out to the homeowner to schedule their free roof inspection."
           : "We will call you shortly to schedule your free roof inspection. Once the inspection confirms the roof needs replacing, you are officially in the running."}
+      </p>
+      <p className="mt-4 font-body text-sm text-dark-foreground/90">
+        This confirms receipt, not eligibility. Qualification requires an inspection by noon Central on November 27. Entries received November 23–25 are inspected as the schedule allows.
       </p>
       <p className="mt-4 font-body text-sm text-dark-foreground/90">
         Follow us on{" "}
@@ -574,7 +558,7 @@ const RoofGiveawayPage = () => {
       <p className="mb-6 flex items-center gap-2 rounded-md border border-primary/30 bg-primary/10 px-3 py-2 font-body text-sm text-dark-foreground">
         <CalendarClock className="h-4 w-4 flex-none text-primary" />
         <span>
-          Entries close <strong>{ENTRIES_CLOSE}</strong> at {ENTRIES_CLOSE_TIME}.
+          Enter by <strong>Sunday, November 22</strong> to guarantee a free inspection. Entries close {ENTRIES_CLOSE} at {ENTRIES_CLOSE_TIME}; November 23–25 inspections are subject to availability.
         </span>
       </p>
 
@@ -778,13 +762,14 @@ const RoofGiveawayPage = () => {
               Got the Worst Roof in North Mississippi? <span className="text-primary">Let Us Replace It. Free.</span>
             </>
           }
-          subtitle={`Sign up by ${ENTRIES_CLOSE}, get a free inspection, and if your roof needs replacing you're in the running. The three roughest roofs go to a public vote, and the winner gets a brand-new GAF roof on us.`}
+          subtitle={`Enter by Sunday, November 22 to guarantee a free inspection. Entries close ${ENTRIES_CLOSE}; November 23–25 inspections are subject to availability. The three roughest qualifying roofs go to a public vote, and one winner gets a brand-new GAF roof on us.`}
           image={heroImg}
           imageAlt="Storm-damaged shingle roof on a North Mississippi home"
         >
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <a
               href="#enter"
+              onClick={() => switchMode("self")}
               className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-7 py-4 font-display text-sm uppercase tracking-wide text-primary-foreground transition-all hover:scale-[1.03] hover:shadow-cta"
             >
               <Home className="h-4 w-4" /> Enter My Roof
@@ -935,7 +920,7 @@ const RoofGiveawayPage = () => {
                 Know Someone Who Needs This?
               </h2>
               <p className="mt-6 max-w-2xl font-body text-base text-muted-foreground md:text-lg">
-                Scan the code or share the link. Every entry gets a free inspection whether it wins or not, so there is nothing to lose by passing it along.
+                Scan the code or share the link. Enter by November 22 to guarantee a free inspection; inspections for November 23–25 entries depend on availability.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <button

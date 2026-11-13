@@ -1,5 +1,14 @@
 import { trackAcceptedRequest, trackPhoneIntent, trackGiveawayEntry } from '@/lib/analytics';
 afterEach(()=>vi.unstubAllGlobals());
+it('sends the accepted giveaway event to Meta with a matching deduplication ID and no personal data',()=>{
+ const fbq=vi.fn();vi.stubGlobal('window',{location:{hostname:'shurdensroofing.com'},fbq});
+ trackGiveawayEntry('nomination','test-entry-id');
+ expect(fbq).toHaveBeenCalledExactlyOnceWith('trackCustom','GiveawayEntry',{
+  entry_type:'nomination',campaign_key:'roof_giveaway_2026',delivery_status:'webhook_accepted',
+ },{eventID:'test-entry-id'});
+ vi.stubGlobal('window',{location:{hostname:'preview.example'},fbq});
+ trackGiveawayEntry('self','preview-id');expect(fbq).toHaveBeenCalledTimes(1);
+});
 it('sends only fixed lead fields after acceptance and never includes submitted text',()=>{
  const gtag=vi.fn();vi.stubGlobal('window',{location:{hostname:'shurdensroofing.com'},gtag});
  trackAcceptedRequest('contact','Private message must not be transmitted');

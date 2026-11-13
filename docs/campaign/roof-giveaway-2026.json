@@ -1,0 +1,61 @@
+{
+  "campaign_key": "roof_giveaway_2026",
+  "daily_budget_usd": 120,
+  "ads_enabled": false,
+  "location_id": "QpLtWVK3YfPZ7e1MRBtO",
+  "meta_ad_account_id": "1468922188759116",
+  "meta_dataset_id": "1919152015453412",
+  "landing_page": "https://shurdensroofing.com/roof-giveaway",
+  "ad_url_parameters": "utm_source=fb_ad&utm_medium=paid_social&utm_campaign=roof_giveaway_2026&utm_id={{campaign.id}}&adset_id={{adset.id}}&ad_id={{ad.id}}&utm_content={{ad.id}}&placement={{placement}}",
+  "organic_url_parameters": "utm_source=facebook&utm_medium=organic_social&utm_campaign=roof_giveaway_2026",
+  "ga4_event": "giveaway_entry",
+  "meta_custom_event": "GiveawayEntry",
+  "event_semantics": "Webhook accepted; not proof of completed inspection or paying customer. Browser event may be blocked. No CAPI configured.",
+  "attribution": {
+    "storage_days": 30,
+    "first_touch_scope": "Browser/device first visit in retention window; not a lifetime immutable CRM acquisition source",
+    "latest_touch": "Latest valid tagged visit; preserved across direct/internal visits",
+    "crm_source_fields": "Giveaway UTM Source / Giveaway UTM Campaign / Giveaway Campaign ID / Giveaway Ad Set ID / Giveaway Ad ID",
+    "deduplication": "Browser blocks concurrent submissions; stable entry ID on retry. No server-side idempotency guarantee."
+  },
+  "crm_operations": {
+    "field_folder": "Roof Giveaway 2026",
+    "completion": "Record actual completion date/time in Giveaway Inspection Completed At. Record measured squares, score, inspector notes and Giveaway Inspection Outcome. Do not infer completion from scheduled date.",
+    "paid_customer": "Set Giveaway New Paying Customer to 1 only once per verified new paying household. Existing customers/free prize = 0. Store acquisition date in Giveaway Customer Acquired On and actual collected revenue in Giveaway Paid Revenue.",
+    "sales_opportunity": "Keep actual paid work in Roofing Sales. Giveaway winner is not a paid sale.",
+    "existing_records": "Do not backfill unknown ad source or actual inspection dates. Existing Facebook referrer/fbclid alone does not prove paid traffic."
+  },
+  "reporting": {
+    "dashboard_url": "https://app.gohighlevel.com/v2/location/QpLtWVK3YfPZ7e1MRBtO/dashboard",
+    "widgets": [
+      "Giveaway 2026 \u2014 Paid Campaign Entrants",
+      "Giveaway 2026 \u2014 Paid Inspections With Roof Results",
+      "Giveaway 2026 \u2014 Paid Campaign New Customers"
+    ],
+    "filters": {
+      "Giveaway Campaign Key": "roof_giveaway_2026",
+      "Giveaway UTM Source": "fb_ad"
+    },
+    "date_scope": "Widgets currently use This year (2026) on contact created date. Expand for contacts created earlier or when reporting in 2027.",
+    "inspection_count": "Recorded roof outcomes only: full replacement, repair only, over 30 squares; excludes pending results and ineligible-without-roof-outcome. Completion date remains on contact for audit.",
+    "media_cac_formula": "Campaign-specific cumulative Meta spend / unique verified new paying households attributed to that campaign. If zero customers: undefined, never $0 CAC.",
+    "fully_loaded_cac_formula": "(campaign media spend + allocated creative/agency/acquisition costs) / unique verified new paying households",
+    "cost_per_inspection": "Campaign-specific spend / unique completed inspections from campaign",
+    "revenue": "Sum Giveaway Paid Revenue for the same campaign cohort",
+    "caveat": "CAC widget not saved: GHL has no selectable campaign yet. Do not substitute whole-account spend. After Meta setup and campaign creation, filter Total spend to that exact campaign before adding the CAC formula."
+  },
+  "launch_requirements_pending": [
+    "User deferred Meta payment method and phone verification",
+    "Create campaign with $120/day budget and the exact URL parameters; keep disabled until user launches",
+    "Select actual campaign in GHL spend metric and finish CAC/cost-per-inspection formulas",
+    "Verify Meta receipt of PageView and GiveawayEntry; script loading verified but Events Manager receipt not confirmed",
+    "Full production submit-to-notification test remains unrun to avoid messaging real people; isolated GHL mappings and automated form tests passed"
+  ],
+  "validation": {
+    "website": "Typecheck, 35-test suite, production build, SEO check passed; additional Meta analytics test added and checked separately",
+    "ghl": "Isolated draft copy ran synthetic self and nomination payloads successfully; field update outputs and self contact inspected",
+    "qa_workflow": "870554a3-8742-404b-a51b-05abd1018b3f \u2014 draft, only contact creation/eligibility/attribution; notifications, tags and opportunities removed",
+    "test_source": "qa_test, excluded by paid widgets",
+    "production_deployment": "dpl_9ePR1W1HEsfon3LCssn8a1RRCM18"
+  }
+}

@@ -2,6 +2,9 @@ import { createRoot, hydrateRoot } from "react-dom/client";
 import { HelmetProvider } from "react-helmet-async";
 import App from "./App.tsx";
 import "./index.css";
+import { captureCampaignAttribution } from "./lib/campaign-attribution";
+
+captureCampaignAttribution();
 
 const rootEl = document.getElementById("root")!;
 const app = (

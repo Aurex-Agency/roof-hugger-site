@@ -7,11 +7,29 @@
         window.dataLayer = window.dataLayer || [];
         window.gtag = function(){ window.dataLayer.push(arguments); };
         window.gtag('js', new Date());
-        window.gtag('config', 'G-KBWF7K40FZ', { page_location: 'https://shurdensroofing.com' + window.location.pathname });
+        // Preserve campaign attribution without sending arbitrary query data.
+        const analyticsUrl = new URL(window.location.pathname, 'https://shurdensroofing.com');
+        const campaignParams = new URLSearchParams(window.location.search);
+        ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'utm_id', 'utm_source_platform'].forEach(function(key) {
+          const value = campaignParams.get(key);
+          if (value && /^[a-zA-Z0-9_. -]{1,150}$/.test(value)) analyticsUrl.searchParams.set(key, value);
+        });
+        window.gtag('config', 'G-KBWF7K40FZ', { page_location: analyticsUrl.href });
         const tag = document.createElement('script');
         tag.async = true;
         tag.src = 'https://www.googletagmanager.com/gtag/js?id=G-KBWF7K40FZ';
         document.head.appendChild(tag);
+        // Verified Shurden's dataset. Manual events only; no form auto-capture.
+        !function(f,b,e,v,n,t,s) {
+          if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+          n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+          if(!f._fbq)f._fbq=n;n.push=n;n.loaded=true;n.version='2.0';
+          n.queue=[];t=b.createElement(e);t.async=true;t.src=v;
+          s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s);
+        }(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+        window.fbq('set', 'autoConfig', false, '1919152015453412');
+        window.fbq('init', '1919152015453412');
+        window.fbq('track', 'PageView');
       }
     </script>
     <meta charset="UTF-8" />
