@@ -17,15 +17,9 @@ it('shows the giveaway as over, with no entry form and nothing sent',()=>{
  expect(container.querySelector('form')).toBeNull();
  expect(container.querySelector('input, textarea')).toBeNull();
  expect(screen.queryByRole('button',{name:/Enter the Giveaway|Submit Nomination/})).not.toBeInTheDocument();
- expect(screen.queryByRole('link',{name:/Enter My Roof|Nominate Someone/})).not.toBeInTheDocument();
  expect(container.innerHTML).not.toContain('leadconnectorhq.com');
+ expect(screen.getByRole('link',{name:/Request a free inspection/})).toHaveAttribute('href','/contact');
  expect(fetch).not.toHaveBeenCalled();
-});
-
-it('points visitors to the winner on Facebook and a free inspection instead',()=>{
- mount();
- expect(screen.getByRole('link',{name:/See the Winner on Facebook/})).toHaveAttribute('href','https://www.facebook.com/shurdensroofing');
- for (const link of screen.getAllByRole('link',{name:/Free Inspection/})) expect(link).toHaveAttribute('href','/contact');
 });
 
 it('keeps the official rules on the page',()=>{

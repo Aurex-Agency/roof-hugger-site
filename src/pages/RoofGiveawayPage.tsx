@@ -1,47 +1,54 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ClipboardCheck,
   Search,
   BadgeCheck,
   Vote,
+  Home,
+  Users,
   CheckCircle2,
   XCircle,
   Facebook,
   Instagram,
-  PartyPopper,
+  QrCode,
+  Download,
+  Copy,
+  Check,
   Phone,
+  CalendarClock,
 } from "lucide-react";
 import SEO from "@/components/SEO";
 import Navigation from "@/components/site/Navigation";
 import Footer from "@/components/site/Footer";
 import MobileCallBar from "@/components/site/MobileCallBar";
 import PageHero from "@/components/site/PageHero";
+import { toast } from "@/hooks/use-toast";
 import heroImg from "@/assets/storm-damage.jpg";
 
 // ---------------------------------------------------------------------------
 // Config
 // ---------------------------------------------------------------------------
 
-// The 2026 giveaway is over. The entry form and the code that posted entries
-// to the GHL "Giveaway 2026 – Intake" webhook were removed, so this page can't
-// send anything. To run a giveaway again, start from the form in commit
-// 8d7d21c ("Preserve giveaway ad attribution and prepare campaign reporting").
-
 const PAGE_PATH = "/roof-giveaway";
+const PAGE_URL = `https://shurdensroofing.com${PAGE_PATH}`;
 const FACEBOOK_URL = "https://www.facebook.com/shurdensroofing";
 const INSTAGRAM_URL = "https://www.instagram.com/shurdensroofing";
 
-// Campaign timeline (2026). Every date shown on the page reads from these values.
+// Campaign timeline (2026). Entries run through the day before Thanksgiving,
+// finalists go up the Friday after, and the winner is announced the Monday
+// after that. Every date shown on the page reads from these values.
 const ENTRIES_CLOSE = "Wednesday, November 25";
 const ENTRIES_CLOSE_TIME = "11:59 PM Central";
 const FINALISTS_POSTED = "Friday, November 27";
 const WINNER_ANNOUNCED = "Monday, November 30";
 
-// Official-rules values. Each one renders nothing (or a general fallback)
-// until it is filled in, so the page never shows a placeholder.
+// Official-rules values the owner still has to confirm. Each one renders
+// nothing (or a general fallback) until it is filled in, so the page never
+// shows a placeholder.
 // Approximate retail value of the prize in US dollars, e.g. 14500.
 const PRIZE_ARV = null as number | null;
-// Counties where a home had to be located to enter, e.g. ["Oktibbeha", "Webster"].
+// Counties where a home must be located to enter, e.g. ["Oktibbeha", "Webster"].
 const ELIGIBLE_COUNTIES: string[] = [];
 
 const serviceAreaRule =
@@ -52,9 +59,9 @@ const prizeValueSentence =
   PRIZE_ARV !== null ? ` Approximate retail value: $${PRIZE_ARV.toLocaleString("en-US")}.` : "";
 
 const keyDates = [
-  { label: "Entries Closed", date: "Wed, Nov 25", detail: `${ENTRIES_CLOSE_TIME}, the day before Thanksgiving` },
-  { label: "Finalists Posted", date: "Fri, Nov 27", detail: "Three roofs went up on our Facebook page" },
-  { label: "Winner Announced", date: "Mon, Nov 30", detail: "The roof with the most votes won" },
+  { label: "Entries Close", date: "Wed, Nov 25", detail: `${ENTRIES_CLOSE_TIME}, the day before Thanksgiving` },
+  { label: "Finalists Posted", date: "Fri, Nov 27", detail: "Three roofs go up on our Facebook page" },
+  { label: "Winner Announced", date: "Mon, Nov 30", detail: "The roof with the most votes wins" },
 ];
 
 // ---------------------------------------------------------------------------
@@ -65,22 +72,22 @@ const steps = [
   {
     icon: ClipboardCheck,
     title: "Sign Up Online",
-    body: `Homeowners entered their own homes, and neighbors nominated friends and family whose roofs needed help. Entries closed ${ENTRIES_CLOSE}.`,
+    body: `Enter your own home below, or nominate a friend, family member, or neighbor whose roof needs help. It takes about a minute. Entries close ${ENTRIES_CLOSE}.`,
   },
   {
     icon: Search,
-    title: "Free Roof Inspection",
-    body: "We got on the roof and documented everything with drone photos, at no cost and with no obligation.",
+    title: "Get a Free Roof Inspection",
+    body: "We come out, get on the roof, and document everything with drone photos. No cost, no obligation, no pressure.",
   },
   {
     icon: BadgeCheck,
     title: "Qualify",
-    body: "If the inspection showed the roof needed to be replaced and the home met the rules below, the entry was in the running.",
+    body: "If the inspection shows the roof needs to be replaced and the home meets the rules below, the entry is officially in the running.",
   },
   {
     icon: Vote,
     title: "Vote and Win",
-    body: `On ${FINALISTS_POSTED}, we posted the three roughest roofs for a public vote on our Facebook page. The roof with the most votes won a free replacement, and we announced the winner ${WINNER_ANNOUNCED}.`,
+    body: `On ${FINALISTS_POSTED}, we post the three roughest roofs to a public vote on our Facebook page. The roof with the most votes gets replaced for free, and we announce the winner ${WINNER_ANNOUNCED}.`,
   },
 ];
 
@@ -119,20 +126,32 @@ const finePrint = [
 
 const faqs = [
   {
-    q: "Is the giveaway still open?",
-    a: `No. Entries closed ${ENTRIES_CLOSE} at ${ENTRIES_CLOSE_TIME}, the day before Thanksgiving. We posted the three finalists on our Facebook page on ${FINALISTS_POSTED} and announced the winner on ${WINNER_ANNOUNCED}.`,
+    q: "When does the giveaway end?",
+    a: `Entries are open now through ${ENTRIES_CLOSE} (the day before Thanksgiving) at ${ENTRIES_CLOSE_TIME}. We post the three finalists on our Facebook page on ${FINALISTS_POSTED}, and we announce the winner on ${WINNER_ANNOUNCED}.`,
   },
   {
-    q: "How was the winner chosen?",
-    a: "After inspections, we picked the three worst roofs among qualified entries and posted them on our Facebook page. The finalist with the most votes when voting closed won the free roof. The full voting rules are in the fine print below.",
+    q: "Do I have to pay anything to enter?",
+    a: "No. Entering is free, the roof inspection is free, and the winning roof is replaced at no cost to the homeowner.",
   },
   {
-    q: "I entered but didn't win. Can I still get help with my roof?",
-    a: "Yes. If we inspected your roof, you already have a clear picture of what it needs, and we are glad to talk through repair or replacement options. If we didn't get out to your home, call 662-498-6629 or request a free inspection on our contact page.",
+    q: "Can I nominate someone else?",
+    a: "Yes. Choose \"I'm nominating someone\" on the form. We will reach out to that homeowner to schedule their free inspection. Please make sure they are okay with you sharing their information.",
   },
   {
-    q: "I have an active leak right now. What should I do?",
-    a: "Call us at 662-498-6629 so we can stop the water.",
+    q: "What if my roof doesn't need to be fully replaced?",
+    a: "Then you are not in the running for the giveaway, but you still walk away with a free inspection and a clear picture of what your roof needs. If a repair would take care of it, we will tell you that.",
+  },
+  {
+    q: "What counts as 30 squares?",
+    a: "Roofers measure in squares, and one square is 100 square feet of roof. Thirty squares is about 3,000 square feet of roof area, which covers most typical single-story and many two-story homes. If you are not sure, enter anyway. We will measure during the inspection.",
+  },
+  {
+    q: "How is the winner chosen?",
+    a: `After inspections, we pick the three worst roofs among qualified entries and post them on our Facebook page on ${FINALISTS_POSTED}. Whoever gets the most votes wins the free roof, and we announce the winner on ${WINNER_ANNOUNCED}.`,
+  },
+  {
+    q: "I have an active leak right now. Should I wait for the giveaway?",
+    a: "No. Call us at 662-498-6629 so we can stop the water. Emergency repairs will not hurt your giveaway entry.",
   },
 ];
 
@@ -150,231 +169,304 @@ const faqSchema = {
 // Page
 // ---------------------------------------------------------------------------
 
-const RoofGiveawayPage = () => (
-  <div className="min-h-screen bg-background pb-16 md:pb-0">
-    <SEO
-      title="Free Roof Giveaway (Closed) | Shurden's Roofing"
-      description="Shurden's Roofing's 2026 free roof giveaway is closed. Thank you to everyone who entered and voted. Still need a roof? Request a free inspection in North Mississippi."
-      path={PAGE_PATH}
-      jsonLd={faqSchema}
-    />
-    <Navigation />
-    <main>
-      <PageHero
-        eyebrow="Free Roof Giveaway"
-        title={
-          <>
-            The 2026 Roof Giveaway Is Closed. <span className="text-primary">Thank You, North Mississippi.</span>
-          </>
-        }
-        subtitle={`Entries closed ${ENTRIES_CLOSE}, and the community voted on three finalists on our Facebook page. Thank you to everyone who entered, nominated a neighbor, and voted.`}
-        image={heroImg}
-        imageAlt="Storm-damaged shingle roof on a North Mississippi home"
-      >
-        <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-          <a
-            href={FACEBOOK_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-7 py-4 font-display text-sm uppercase tracking-wide text-primary-foreground transition-all hover:scale-[1.03] hover:shadow-cta"
-          >
-            <Facebook className="h-4 w-4" /> See the Winner on Facebook
-          </a>
-          <Link
-            to="/contact"
-            className="inline-flex items-center justify-center gap-2 rounded-md border border-white/25 bg-dark/60 px-7 py-4 font-display text-sm uppercase tracking-wide text-dark-foreground transition-colors hover:border-primary hover:text-primary"
-          >
-            <ClipboardCheck className="h-4 w-4" /> Get a Free Inspection
-          </Link>
-        </div>
-        <dl className="mt-8 grid max-w-2xl gap-2 sm:grid-cols-3 sm:gap-3" aria-label="Giveaway key dates">
-          {keyDates.map(({ label, date, detail }) => (
-            <div
-              key={label}
-              className="flex items-baseline justify-between gap-3 rounded-md border border-white/15 bg-dark/70 px-4 py-3 sm:block"
-            >
-              <dt className="font-body text-[11px] font-bold uppercase tracking-[0.2em] text-primary">{label}</dt>
-              <dd className="font-display text-lg text-dark-foreground sm:mt-1 sm:text-xl">{date}</dd>
-              <dd className="sr-only sm:not-sr-only sm:mt-1 sm:block sm:font-body sm:text-xs sm:text-dark-foreground/75">
-                {detail}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </PageHero>
+const RoofGiveawayPage = () => {
+  const [copied, setCopied] = useState(false);
 
-      {/* How it worked */}
-      <section className="bg-background py-20 md:py-28">
-        <div className="container">
-          <p className="mb-4 font-body text-xs font-bold uppercase tracking-[0.25em] text-primary">How It Worked</p>
-          <h2 className="max-w-3xl font-display text-3xl leading-tight text-foreground md:text-5xl">
-            Four Steps to a Free Roof.
-          </h2>
-          <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-            {steps.map(({ icon: Icon, title, body }, i) => (
-              <div key={title} className="relative rounded-lg border border-border bg-card p-6 shadow-[var(--shadow-card)]">
-                <span className="absolute right-5 top-4 font-display text-5xl font-extrabold text-primary/15">{i + 1}</span>
-                <span className="grid h-12 w-12 place-items-center rounded-md border border-primary/40 bg-primary/10 text-primary">
-                  <Icon className="h-5 w-5" />
-                </span>
-                <h3 className="mt-5 font-display text-xl text-foreground">{title}</h3>
-                <p className="mt-2 font-body text-sm text-muted-foreground md:text-base">{body}</p>
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(PAGE_URL);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast({ title: "Copy failed", description: "Please select and copy the link manually.", variant: "destructive" });
+    }
+  };
+
+  // The 2026 giveaway is over. The entry form, and the code that posted entries
+  // to the GHL "Giveaway 2026 – Intake" webhook, were removed so this page can't
+  // send anything. To run a giveaway again, start from the form in commit 8d7d21c.
+  const closedBlock = (
+    <div role="status" className="self-start rounded-lg border border-white/5 bg-dark p-6 text-center shadow-[var(--shadow-card)] md:p-8">
+      <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-full bg-primary/10 text-primary">
+        <CalendarClock className="h-7 w-7" />
+      </div>
+      <p className="mb-2 font-body text-xs font-bold uppercase tracking-[0.25em] text-primary">Entries Closed</p>
+      <h3 className="mb-3 font-display text-2xl text-dark-foreground md:text-3xl">The Giveaway Is Over</h3>
+      <p className="font-body text-sm text-dark-foreground/90">
+        Entries closed {ENTRIES_CLOSE} at {ENTRIES_CLOSE_TIME}, and we are no longer taking entries or nominations. We announced
+        the winner on {WINNER_ANNOUNCED}. See it on our{" "}
+        <a href={FACEBOOK_URL} target="_blank" rel="noopener noreferrer" className="text-primary underline hover:text-accent">
+          Facebook page
+        </a>
+        .
+      </p>
+      <p className="mt-4 font-body text-sm text-dark-foreground/90">
+        Still need a roof looked at?{" "}
+        <Link to="/contact" className="text-primary underline hover:text-accent">
+          Request a free inspection
+        </Link>{" "}
+        or call{" "}
+        <a href="tel:6624986629" className="text-primary underline hover:text-accent">
+          662-498-6629
+        </a>
+        .
+      </p>
+    </div>
+  );
+
+  // -------------------------------------------------------------------------
+
+  return (
+    <div className="min-h-screen bg-background pb-16 md:pb-0">
+      <SEO
+        title="Free Roof Giveaway | Win a New Roof from Shurden's Roofing"
+        description="Enter by November 25 for a chance to win a free roof replacement in North Mississippi. Sign up your home or nominate a neighbor, get a free inspection, and the community votes."
+        path={PAGE_PATH}
+        jsonLd={faqSchema}
+      />
+      <Navigation />
+      <main>
+        <PageHero
+          eyebrow="Free Roof Giveaway"
+          title={
+            <>
+              Got the Worst Roof in North Mississippi? <span className="text-primary">Let Us Replace It. Free.</span>
+            </>
+          }
+          subtitle={`Enter by Sunday, November 22 to guarantee a free inspection. Entries close ${ENTRIES_CLOSE}; November 23–25 inspections are subject to availability. The three roughest qualifying roofs go to a public vote, and one winner gets a brand-new GAF roof on us.`}
+          image={heroImg}
+          imageAlt="Storm-damaged shingle roof on a North Mississippi home"
+        >
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <a
+              href="#enter"
+              className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-7 py-4 font-display text-sm uppercase tracking-wide text-primary-foreground transition-all hover:scale-[1.03] hover:shadow-cta"
+            >
+              <Home className="h-4 w-4" /> Enter My Roof
+            </a>
+            <a
+              href="#enter"
+              className="inline-flex items-center justify-center gap-2 rounded-md border border-white/25 bg-dark/60 px-7 py-4 font-display text-sm uppercase tracking-wide text-dark-foreground transition-colors hover:border-primary hover:text-primary"
+            >
+              <Users className="h-4 w-4" /> Nominate Someone
+            </a>
+          </div>
+          <dl className="mt-8 grid max-w-2xl gap-2 sm:grid-cols-3 sm:gap-3" aria-label="Giveaway key dates">
+            {keyDates.map(({ label, date, detail }) => (
+              <div
+                key={label}
+                className="flex items-baseline justify-between gap-3 rounded-md border border-white/15 bg-dark/70 px-4 py-3 sm:block"
+              >
+                <dt className="font-body text-[11px] font-bold uppercase tracking-[0.2em] text-primary">{label}</dt>
+                <dd className="font-display text-lg text-dark-foreground sm:mt-1 sm:text-xl">{date}</dd>
+                <dd className="sr-only sm:not-sr-only sm:mt-1 sm:block sm:font-body sm:text-xs sm:text-dark-foreground/75">
+                  {detail}
+                </dd>
               </div>
             ))}
+          </dl>
+        </PageHero>
+
+        {/* How it works */}
+        <section className="bg-background py-20 md:py-28">
+          <div className="container">
+            <p className="mb-4 font-body text-xs font-bold uppercase tracking-[0.25em] text-primary">How It Works</p>
+            <h2 className="max-w-3xl font-display text-3xl leading-tight text-foreground md:text-5xl">
+              Four Steps Between You and a Free Roof.
+            </h2>
+            <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+              {steps.map(({ icon: Icon, title, body }, i) => (
+                <div key={title} className="relative rounded-lg border border-border bg-card p-6 shadow-[var(--shadow-card)]">
+                  <span className="absolute right-5 top-4 font-display text-5xl font-extrabold text-primary/15">{i + 1}</span>
+                  <span className="grid h-12 w-12 place-items-center rounded-md border border-primary/40 bg-primary/10 text-primary">
+                    <Icon className="h-5 w-5" />
+                  </span>
+                  <h3 className="mt-5 font-display text-xl text-foreground">{title}</h3>
+                  <p className="mt-2 font-body text-sm text-muted-foreground md:text-base">{body}</p>
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Eligibility + closed notice (the entry form used to sit here) */}
-      <section id="enter" className="scroll-mt-20 bg-secondary text-secondary-foreground">
-        <div className="container grid gap-12 py-20 md:grid-cols-2 md:gap-16 md:py-28">
-          <div>
-            <p className="mb-4 font-body text-xs font-bold uppercase tracking-[0.25em] text-primary">Who Qualified</p>
-            <h2 className="font-display text-3xl leading-tight md:text-5xl">Simple Rules. No Catch.</h2>
-            <p className="mt-6 max-w-md font-body text-base text-secondary-foreground/75 md:text-lg">
-              The giveaway was for real families in real homes who needed a roof and couldn't swing it. Here is what made an entry eligible.
-            </p>
+        {/* Eligibility + form */}
+        <section id="enter" className="scroll-mt-20 bg-secondary text-secondary-foreground">
+          <div className="container grid gap-12 py-20 md:grid-cols-2 md:gap-16 md:py-28">
+            <div>
+              <p className="mb-4 font-body text-xs font-bold uppercase tracking-[0.25em] text-primary">Who Qualifies</p>
+              <h2 className="font-display text-3xl leading-tight md:text-5xl">Simple Rules. No Catch.</h2>
+              <p className="mt-6 max-w-md font-body text-base text-secondary-foreground/75 md:text-lg">
+                This is for real families in real homes who need a roof and can't swing it right now. Here is what makes an entry eligible.
+              </p>
 
-            <ul className="mt-8 space-y-3">
-              {qualifies.map((item) => (
-                <li key={item} className="flex items-start gap-3 font-body text-base text-secondary-foreground/90">
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 flex-none text-primary" />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
+              <ul className="mt-8 space-y-3">
+                {qualifies.map((item) => (
+                  <li key={item} className="flex items-start gap-3 font-body text-base text-secondary-foreground/90">
+                    <CheckCircle2 className="mt-0.5 h-5 w-5 flex-none text-primary" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
 
-            <p className="mt-8 font-body text-xs font-bold uppercase tracking-wider text-secondary-foreground/70">Not eligible</p>
-            <ul className="mt-3 space-y-2">
-              {doesNotQualify.map((item) => (
-                <li key={item} className="flex items-start gap-3 font-body text-sm text-secondary-foreground/75">
-                  <XCircle className="mt-0.5 h-4 w-4 flex-none text-secondary-foreground/50" />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
+              <p className="mt-8 font-body text-xs font-bold uppercase tracking-wider text-secondary-foreground/70">Not eligible</p>
+              <ul className="mt-3 space-y-2">
+                {doesNotQualify.map((item) => (
+                  <li key={item} className="flex items-start gap-3 font-body text-sm text-secondary-foreground/75">
+                    <XCircle className="mt-0.5 h-4 w-4 flex-none text-secondary-foreground/50" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
 
-            <div className="mt-8 flex items-start gap-3 rounded-md border border-primary/30 bg-primary/10 p-4">
-              <Phone className="mt-0.5 h-5 w-5 flex-none text-primary" />
-              <p className="font-body text-sm text-secondary-foreground/90">
-                Roof leaking right now? Call{" "}
-                <a href="tel:6624986629" className="font-bold text-primary hover:text-accent">
-                  662-498-6629
-                </a>{" "}
-                and we will stop the water first.
+              <div className="mt-8 flex items-start gap-3 rounded-md border border-primary/30 bg-primary/10 p-4">
+                <Phone className="mt-0.5 h-5 w-5 flex-none text-primary" />
+                <p className="font-body text-sm text-secondary-foreground/90">
+                  Roof leaking right now? Don't wait on the giveaway. Call{" "}
+                  <a href="tel:6624986629" className="font-bold text-primary hover:text-accent">
+                    662-498-6629
+                  </a>{" "}
+                  and we will stop the water first.
+                </p>
+              </div>
+            </div>
+
+            {closedBlock}
+          </div>
+        </section>
+
+        {/* The vote */}
+        <section className="bg-dark py-20 text-dark-foreground md:py-28">
+          <div className="container grid items-center gap-10 md:grid-cols-[1fr_auto]">
+            <div>
+              <p className="mb-4 font-body text-xs font-bold uppercase tracking-[0.25em] text-primary">The Vote</p>
+              <h2 className="max-w-2xl font-display text-3xl leading-tight md:text-5xl">
+                The Community Picks the Winner.
+              </h2>
+              <p className="mt-6 max-w-2xl font-body text-base text-dark-foreground/80 md:text-lg">
+                On {FINALISTS_POSTED}, we will post the three roughest qualifying roofs on our Facebook page. Friends, family, and neighbors vote, and the roof with the most votes gets replaced for free. We announce the winner on {WINNER_ANNOUNCED}. Follow us so you don't miss it.
+              </p>
+            </div>
+            <div className="flex flex-col gap-3 sm:flex-row md:flex-col">
+              <a
+                href={FACEBOOK_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-7 py-4 font-display text-sm uppercase tracking-wide text-primary-foreground transition-all hover:scale-[1.03] hover:shadow-cta"
+              >
+                <Facebook className="h-4 w-4" /> Follow on Facebook
+              </a>
+              <a
+                href={INSTAGRAM_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2 rounded-md border border-white/15 px-7 py-4 font-display text-sm uppercase tracking-wide text-dark-foreground transition-colors hover:border-primary hover:text-primary"
+              >
+                <Instagram className="h-4 w-4" /> Follow on Instagram
+              </a>
+            </div>
+          </div>
+        </section>
+
+        {/* Share / QR */}
+        <section className="bg-background py-20 md:py-28">
+          <div className="container grid items-center gap-10 md:grid-cols-[auto_1fr] md:gap-16">
+            <div className="mx-auto w-full max-w-[260px] rounded-lg border border-border bg-card p-4 shadow-[var(--shadow-card)]">
+              <img
+                src="/roof-giveaway-qr.svg"
+                alt="QR code linking to shurdensroofing.com/roof-giveaway"
+                width={512}
+                height={512}
+                loading="lazy"
+                className="h-auto w-full"
+              />
+              <p className="mt-3 break-all text-center font-body text-xs font-bold text-muted-foreground">
+                shurdensroofing.com/roof-giveaway
+              </p>
+            </div>
+            <div>
+              <p className="mb-4 font-body text-xs font-bold uppercase tracking-[0.25em] text-primary">Spread the Word</p>
+              <h2 className="max-w-2xl font-display text-3xl leading-tight text-foreground md:text-5xl">
+                Know Someone Who Needs This?
+              </h2>
+              <p className="mt-6 max-w-2xl font-body text-base text-muted-foreground md:text-lg">
+                Scan the code or share the link. Enter by November 22 to guarantee a free inspection; inspections for November 23–25 entries depend on availability.
+              </p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={copyLink}
+                  className="inline-flex items-center gap-2 rounded-md bg-primary px-6 py-3.5 font-display text-sm uppercase tracking-wide text-primary-foreground transition-all hover:scale-[1.02] hover:shadow-cta"
+                >
+                  {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                  {copied ? "Link Copied" : "Copy Link"}
+                </button>
+                <a
+                  href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(PAGE_URL)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 rounded-md border border-border px-6 py-3.5 font-display text-sm uppercase tracking-wide text-foreground transition-colors hover:border-primary hover:text-primary"
+                >
+                  <Facebook className="h-4 w-4" /> Share
+                </a>
+                <a
+                  href="/roof-giveaway-qr.png"
+                  download="shurdens-roof-giveaway-qr.png"
+                  className="inline-flex items-center gap-2 rounded-md border border-border px-6 py-3.5 font-display text-sm uppercase tracking-wide text-foreground transition-colors hover:border-primary hover:text-primary"
+                >
+                  <Download className="h-4 w-4" /> Download QR
+                </a>
+              </div>
+              <p className="mt-4 flex items-center gap-2 font-body text-sm text-muted-foreground">
+                <QrCode className="h-4 w-4" /> Print-ready QR for yard signs, flyers, and door hangers.
               </p>
             </div>
           </div>
+        </section>
 
-          <div className="self-start rounded-lg border border-white/5 bg-dark p-6 text-center shadow-[var(--shadow-card)] md:p-8">
-            <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-full bg-primary/10 text-primary">
-              <PartyPopper className="h-7 w-7" />
-            </div>
-            <p className="mb-2 font-body text-xs font-bold uppercase tracking-[0.25em] text-primary">Entries Closed</p>
-            <h3 className="mb-3 font-display text-2xl text-dark-foreground md:text-3xl">The Giveaway Is Over</h3>
-            <p className="font-body text-sm text-dark-foreground/90">
-              Entries closed {ENTRIES_CLOSE} at {ENTRIES_CLOSE_TIME}, and we are no longer taking entries or nominations. Thank you to
-              everyone who took part. See the winner on our{" "}
-              <a href={FACEBOOK_URL} target="_blank" rel="noopener noreferrer" className="text-primary underline hover:text-accent">
-                Facebook page
-              </a>
-              .
-            </p>
-            <p className="mt-4 font-body text-sm text-dark-foreground/90">Still need a roof looked at? We will come out for free.</p>
-            <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-              <Link
-                to="/contact"
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-md bg-primary px-5 py-3 font-display text-sm uppercase tracking-wide text-primary-foreground transition-all hover:scale-[1.02] hover:shadow-cta"
-              >
-                <ClipboardCheck className="h-4 w-4" /> Request a Free Inspection
-              </Link>
-              <a
-                href="tel:6624986629"
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-md border border-white/15 px-5 py-3 font-display text-sm uppercase tracking-wide text-dark-foreground transition-colors hover:border-primary hover:text-primary"
-              >
-                <Phone className="h-4 w-4" /> 662-498-6629
-              </a>
+        {/* FAQ */}
+        <section className="bg-background pb-20 md:pb-28">
+          <div className="container max-w-4xl">
+            <p className="mb-4 font-body text-xs font-bold uppercase tracking-[0.25em] text-primary">Quick Answers</p>
+            <h2 className="font-display text-3xl leading-tight text-foreground md:text-5xl">Giveaway Questions.</h2>
+            <div className="mt-10 divide-y divide-border border-y border-border">
+              {faqs.map((f) => (
+                <details key={f.q} className="group py-5">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-display text-base text-foreground md:text-lg">
+                    {f.q}
+                    <span className="grid h-8 w-8 flex-none place-items-center rounded-full border border-border text-primary transition-transform group-open:rotate-45">
+                      +
+                    </span>
+                  </summary>
+                  <p className="mt-3 max-w-3xl font-body text-base text-muted-foreground">{f.a}</p>
+                </details>
+              ))}
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* The vote */}
-      <section className="bg-dark py-20 text-dark-foreground md:py-28">
-        <div className="container grid items-center gap-10 md:grid-cols-[1fr_auto]">
-          <div>
-            <p className="mb-4 font-body text-xs font-bold uppercase tracking-[0.25em] text-primary">The Vote</p>
-            <h2 className="max-w-2xl font-display text-3xl leading-tight md:text-5xl">The Community Picked the Winner.</h2>
-            <p className="mt-6 max-w-2xl font-body text-base text-dark-foreground/80 md:text-lg">
-              On {FINALISTS_POSTED}, we posted the three roughest qualifying roofs on our Facebook page. Friends, family, and neighbors
-              voted, the roof with the most votes won a free replacement, and we announced the winner on {WINNER_ANNOUNCED}.
+        {/* Fine print */}
+        <section id="rules" className="scroll-mt-20 border-t border-border bg-muted py-14 md:py-16">
+          <div className="container max-w-4xl">
+            <p className="mb-4 font-body text-xs font-bold uppercase tracking-[0.25em] text-muted-foreground">The Fine Print</p>
+            <ol className="list-decimal space-y-2 pl-5 font-body text-sm text-muted-foreground">
+              {finePrint.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ol>
+            <p className="mt-6 font-body text-sm text-muted-foreground">
+              Not eligible but still need a roof? Request a{" "}
+              <Link to="/contact" className="text-primary underline hover:text-primary-dark">
+                free inspection and estimate
+              </Link>{" "}
+              and we will take care of you the same way.
             </p>
           </div>
-          <div className="flex flex-col gap-3 sm:flex-row md:flex-col">
-            <a
-              href={FACEBOOK_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-7 py-4 font-display text-sm uppercase tracking-wide text-primary-foreground transition-all hover:scale-[1.03] hover:shadow-cta"
-            >
-              <Facebook className="h-4 w-4" /> Follow on Facebook
-            </a>
-            <a
-              href={INSTAGRAM_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 rounded-md border border-white/15 px-7 py-4 font-display text-sm uppercase tracking-wide text-dark-foreground transition-colors hover:border-primary hover:text-primary"
-            >
-              <Instagram className="h-4 w-4" /> Follow on Instagram
-            </a>
-          </div>
-        </div>
-      </section>
-
-      {/* FAQ */}
-      <section className="bg-background py-20 md:py-28">
-        <div className="container max-w-4xl">
-          <p className="mb-4 font-body text-xs font-bold uppercase tracking-[0.25em] text-primary">Quick Answers</p>
-          <h2 className="font-display text-3xl leading-tight text-foreground md:text-5xl">Giveaway Questions.</h2>
-          <div className="mt-10 divide-y divide-border border-y border-border">
-            {faqs.map((f) => (
-              <details key={f.q} className="group py-5">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-display text-base text-foreground md:text-lg">
-                  {f.q}
-                  <span className="grid h-8 w-8 flex-none place-items-center rounded-full border border-border text-primary transition-transform group-open:rotate-45">
-                    +
-                  </span>
-                </summary>
-                <p className="mt-3 max-w-3xl font-body text-base text-muted-foreground">{f.a}</p>
-              </details>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Fine print: the official rules the 2026 giveaway ran under */}
-      <section id="rules" className="scroll-mt-20 border-t border-border bg-muted py-14 md:py-16">
-        <div className="container max-w-4xl">
-          <p className="mb-4 font-body text-xs font-bold uppercase tracking-[0.25em] text-muted-foreground">The Fine Print</p>
-          <p className="mb-4 font-body text-sm text-muted-foreground">These are the official rules the 2026 giveaway ran under.</p>
-          <ol className="list-decimal space-y-2 pl-5 font-body text-sm text-muted-foreground">
-            {finePrint.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ol>
-          <p className="mt-6 font-body text-sm text-muted-foreground">
-            Still need a roof? Request a{" "}
-            <Link to="/contact" className="text-primary underline hover:text-primary-dark">
-              free inspection and estimate
-            </Link>{" "}
-            and we will take care of you.
-          </p>
-        </div>
-      </section>
-    </main>
-    <Footer />
-    <MobileCallBar />
-  </div>
-);
+        </section>
+      </main>
+      <Footer />
+      <MobileCallBar />
+    </div>
+  );
+};
 
 export default RoofGiveawayPage;
