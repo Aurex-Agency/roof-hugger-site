@@ -225,6 +225,23 @@
         document.body.appendChild(tracking);
       }
     </script>
+    <!-- Fathom - beautiful, simple website analytics -->
+    <script>
+      if (window.location.hostname === 'shurdensroofing.com') {
+        const fathomScript = document.createElement('script');
+        fathomScript.src = 'https://cdn.usefathom.com/script.js';
+        fathomScript.dataset.site = 'DKKHRXET';
+        // Count client-side route changes, not only the first page load.
+        fathomScript.dataset.spa = 'auto';
+        // Fathom reads the canonical tag at the instant of navigation, before the
+        // new page has replaced it, which would credit the view to the previous
+        // page. Use the address bar instead; only the path is sent.
+        fathomScript.dataset.canonical = 'false';
+        fathomScript.defer = true;
+        document.body.appendChild(fathomScript);
+      }
+    </script>
+    <!-- / Fathom -->
   </body>
 </html>
 

@@ -25,3 +25,11 @@ it('tracks giveaway entries as their own event with only the entry type, and nev
  vi.stubGlobal('window',{location:{hostname:'shurdensroofing.com'},gtag});trackGiveawayEntry('nomination');
  expect(gtag).toHaveBeenCalledExactlyOnceWith('event','giveaway_entry',{entry_type:'nomination',delivery_status:'webhook_accepted'});
 });
+it('sends name-only events to Fathom on production and nothing on previews',()=>{
+ const trackEvent=vi.fn();vi.stubGlobal('window',{location:{hostname:'preview.example'},fathom:{trackEvent}});
+ trackPhoneIntent();trackAcceptedRequest('home','Inspection');trackGiveawayEntry('self');expect(trackEvent).not.toHaveBeenCalled();
+ vi.stubGlobal('window',{location:{hostname:'shurdensroofing.com'},fathom:{trackEvent}});
+ trackAcceptedRequest('home','Inspection');trackAcceptedRequest('contact','Private message must not be transmitted');
+ trackGiveawayEntry('nomination');trackPhoneIntent();
+ expect(trackEvent.mock.calls).toEqual([['inspection_request'],['roofing_inquiry'],['giveaway_entry'],['click_to_call']]);
+});
